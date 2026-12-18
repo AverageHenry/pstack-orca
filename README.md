@@ -8,9 +8,11 @@ The five by Matt Pocock were picked after checking current vendor guidance and m
 
 ## What it does
 
-- Skills are the same text as pstack. One file, [`adapter/orca.md`](./adapter/orca.md), maps the Cursor names in them to Orca.
+- [`adapter/orca.md`](./adapter/orca.md) maps Cursor names in the skills to Orca.
+- `/how` uses Lauren Tan’s [standalone skill](https://github.com/poteto/how). Ask `/how does the installer protect my own skills?` for an explanation. For a complex question, two to four explorers can trace separate parts of the code in parallel. Ask for an architecture critique to get independent reviews from Claude, Gemini Neon through Antigravity, and Codex. If Gemini Neon is unavailable, the other critics can still run.
 - A subagent runs on the coordinating agent's own subagent tool when that tool can select the model its role asks for: in Claude Code, the `Agent` tool with `opus`, `sonnet`, `haiku` or `fable`, or the parent model. It becomes an Orca worker, through Orca's bundled `orchestration` skill, only when it needs a model from another vendor or one the tool cannot select, its own worktree when the tool cannot make one, or a session that outlives the chat. In Claude Code, a seat that needs its own worktree, such as a `swarm` worker or an `interrogate` adversary, is an `Agent` seat with `isolation: "worktree"`. A review panel decides seat by seat, so it can still seat a different agent in each chair. An agent with no subagent tool sends every such subagent to an Orca worker. Searching and reading stays with the agent you are talking to.
 - The model sheet, `~/.pstack-orca/pstack-models.md`, takes a Claude alias with an optional effort, such as `opus xhigh`, or an Orca agent with an optional model and effort, such as `codex` or `claude claude-opus-5-5 xhigh`. It is the only sheet the port reads: any other pstack model sheet in an agent's context, such as `~/.claude/pstack-models.md` from another install, is ignored.
+- `poteto-mode` loads your model choices before the first delegation, even if you leave the role implicit. Claude Code reads the current file when it expands the stub. The other agents get a direct instruction to read it. Without a sheet, the adapter supplies defaults. If a Claude Code permission rule blocks the file check or read, the skill can fail to load.
 - Steps that need a Cursor-only feature, such as Automations or Bugbot, are skipped with one line.
 
 ## Install
@@ -21,11 +23,15 @@ orca plugin install Tauri-EPO/pstack-orca
 
 Orca asks you to approve it, because the plugin runs code. Then run **pstack: Install or update skills for my agents** from the command palette.
 
-That copies pstack to `~/.pstack-orca` and writes one small stub per skill into each agent's skills folder. It only touches agents whose home folder exists and never overwrites a skill folder or link it did not create. **pstack: Remove skills from my agents** removes only the files it wrote and keeps `~/.pstack-orca/pstack-models.md`, your model choices.
+That copies pstack to `~/.pstack-orca` and writes one small stub per skill into each agent's skills folder. It only touches agents whose home folder exists and never overwrites a skill folder or link it did not create. Each stub records which skill it is for, so a stub you copy under another name is yours, and install, remove and the doctor leave it alone. Run again after an update, it also removes its own stub for a skill pstack no longer ships, and tries again one it could not remove the last time. **pstack: Remove skills from my agents** removes only the files it wrote and keeps `~/.pstack-orca/pstack-models.md`, your model choices.
 
-Then, in any agent, run `setup-pstack` once and use `poteto-mode` for work that needs rigor.
+After that first install the plugin keeps the skills at the version it ships. Its **pstack** item in Orca's status bar makes Orca start the plugin when Orca starts and after each update of the plugin (`orca plugin update`). When the plugin starts and `~/.pstack-orca` holds another version or another `docs/harness/orca.md`, it installs again by itself, for the agents that already have stubs. It never installs where you have not, and never after you removed the skills. `orca plugin logs` shows what such an update did. Press the item to see where the skills are installed.
 
-`node scripts/doctor.mjs --home <your home folder>` checks an install without writing anything: it counts each agent's stubs and exits non-zero when one is broken, or when the install was made by a different release than the one you run it from.
+Then, in any agent, run `setup-pstack` once and use `poteto-mode` for work that needs rigor. `setup-pstack` starts by naming each agent that has no stubs, stubs from another version, or stubs from an install before they recorded their skill, and the command that installs them.
+
+Outside Orca, `node scripts/place.mjs install` does the same. Its summary says, per agent, how many stubs are new and how many it rewrote: `codex: 66 skills (1 new, 65 updated)`. `--agent <name>`, once per agent, limits which agents get pstack for the first time; an agent that already has stubs is always updated, because every agent reads the same copy. With `uninstall`, `--agent` removes only those agents' stubs, and the copy stays while another agent still has stubs.
+
+`node scripts/doctor.mjs --home <your home folder>` checks an install without writing anything: it counts each agent's stubs and exits non-zero when one is broken or different from what the installer writes now, when the install was made by a different release than the one you run it from, or when `~/.pstack-orca/docs/harness/orca.md` is missing or differs from this checkout. Stubs from an install before they recorded their skill count as different, until you install again. It also names a folder whose `.pstack-orca.json` the installer did not write, which the installer leaves alone.
 
 ## Limits
 
@@ -33,19 +39,24 @@ Then, in any agent, run `setup-pstack` once and use `poteto-mode` for work that 
 - An Orca worker ends the coordinator's turn, so a phase with at least one worker runs across two turns. Native subagents run in the background, and their results can also arrive in a later turn. One native subagent whose result the next step needs runs in the foreground and returns in the same turn.
 - A Claude Code subagent with its own worktree starts from the remote's default branch, as Claude Code's `worktree.baseRef` setting defaults to, not from the coordinator's branch. The coordinator names the commit in the brief and the subagent resets to it.
 - A seat whose model cannot be launched is reported as unavailable, never run on the parent model instead.
-- The installer, doctor and build were run on Windows and macOS. Routing was tested on Windows with Claude Code coordinating and Codex and Antigravity as workers, before native seats existed. One `poteto-mode` run on macOS (the Bug fix playbook and one `interrogate` pass, Claude Code coordinating, native seats with and without their own worktree and one Antigravity worker) worked; this release's fixes for what it found have not been run again. Linux, Cursor and Grok, `setup-pstack`, and `swarm` and `arena` in Orca have not been tested end to end.
-- Skills are manual: type the name. In Codex and Antigravity they do not show in the automatic skill list.
+- The installer, doctor and build were run on Windows and macOS. Routing was tested on Windows with Claude Code coordinating and Codex and Antigravity as workers, before native seats existed. One `poteto-mode` run on macOS (the Bug fix playbook and one `interrogate` pass, Claude Code coordinating, native seats with and without their own worktree and one Antigravity worker) worked; this release's fixes for what it found have not been run again. Cursor and Grok, `setup-pstack`, and `swarm` and `arena` in Orca have not been tested end to end.
+- The automatic update was tested on Windows on 2026-12-05, with Orca 1.4.291: installing 0.3.0 from Git over an install of pstack 0.15.46 made Orca start the plugin with no command run, the plugin brought all five agents to 0.15.51, and the status bar showed the item. The cases where it must write nothing were tested outside Orca, on Linux. Not yet tested: `orca plugin update` from one Git release to the next, and Orca starting the plugin by itself when Orca starts.
+- Tested on Linux in part, on 2026-12-04, on Ubuntu with Claude Code 2.1.336, before native seats existed: the installer and the doctor on a real home and on scratch homes, and a typed `/interrogate` and `/poteto-mode`, which loaded their stubs in `claude -p`, in the Claude Code TUI inside an Orca terminal, and through stream-json input. Not yet tested on Linux: Codex, Antigravity, Cursor and Grok as agents, and `setup-pstack` from start to finish. Its install check was only applied on its own, through `claude -p`.
+- pstack's own skills are manual, as in pstack: type the name. `setup-pstack` is the one exception upstream. `deslop` and the five skills by Matt Pocock are not manual, so their descriptions sit in every agent's skill list and an agent can load them on its own. In every agent's stubs, `poteto-mode`, `interrogate` and `poteto-help` also drop `disable-model-invocation: true` (and Codex's `allow_implicit_invocation: false` policy): `poteto-mode` and `interrogate` load directly from the user's words, and `poteto-help`'s stub lists the remaining manual skill names so any agent can locate `<pstack>/skills/<name>/SKILL.md` when the user mentions one mid-sentence without putting all 56 manual descriptions into every session.
 
 ## Updating from the sources
 
 ```text
 git clone -c core.autocrlf=false https://github.com/cursor/plugins
 git clone -c core.autocrlf=false https://github.com/mattpocock/skills
-node scripts/build-tree.mjs <cursor/plugins checkout> <mattpocock/skills checkout>
+git clone -c core.autocrlf=false https://github.com/poteto/how
+node scripts/build-tree.mjs plugins skills how
 ```
 
 The build fails when a skill uses a Cursor name the adapter has no row for.
 
 ## Checking a change
+
+Run `node --test test/*.test.mjs` from the repository root. On pull requests and pushes to `main`, GitHub Actions runs the tests on Node 24, checks `tree/` against the commits in `tree/VERSION`, and runs `orca plugin validate . --json`.
 
 `.agents/skills/verify-pstack-orca/` is a skill for agents working on this repository. It drives the installer in a scratch home folder and says what proves each feature. Start at its `SKILL.md`.

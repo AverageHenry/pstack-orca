@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Builds tree/ from a cursor/plugins checkout plus adapter/orca.md.
+// Builds tree/ from three source checkouts plus adapter/orca.md.
 // Adapted from scripts/generate-pstack-harness-trees.mjs in cursor/plugins (MIT, Lauren Tan).
-// Usage: node scripts/build-tree.mjs <cursor-plugins-checkout> <mattpocock-skills-checkout> [--check]
+// Usage: node scripts/build-tree.mjs <cursor-plugins-checkout> <mattpocock-skills-checkout> <poteto-how-checkout> [--check]
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE = process.argv[2] && !process.argv[2].startsWith("--") ? resolvePath(process.argv[2]) : undefined;
 const MATT = process.argv[3] && !process.argv[3].startsWith("--") ? resolvePath(process.argv[3]) : undefined;
+const HOW = process.argv[4] && !process.argv[4].startsWith("--") ? resolvePath(process.argv[4]) : undefined;
 // The skills from mattpocock/skills that pstack has no equivalent for. Their text is copied unchanged.
 const MATT_SKILLS = [
   "productivity/grilling",
@@ -22,8 +23,9 @@ const MATT_SKILLS = [
 const TEAM_KIT_SKILLS = ["deslop"];
 const hasMatt = MATT &&MATT_SKILLS.every((path) => existsSync(join(MATT, "skills", path, "SKILL.md")));
 const hasTeamKit = SOURCE && TEAM_KIT_SKILLS.every((name) => existsSync(join(SOURCE, "cursor-team-kit", "skills", name, "SKILL.md")));
-if (!SOURCE || !existsSync(join(SOURCE, "pstack", "skills")) || !hasTeamKit || !hasMatt) {
-  console.log("Usage: node scripts/build-tree.mjs <cursor-plugins-checkout> <mattpocock-skills-checkout> [--check]");
+const hasHow = HOW && existsSync(join(HOW, "skills/how/SKILL.md")) && existsSync(join(HOW, "LICENSE"));
+if (!hasHow || !SOURCE || !existsSync(join(SOURCE, "pstack", "skills")) || !hasTeamKit || !hasMatt) {
+  console.log("Usage: node scripts/build-tree.mjs <cursor-plugins-checkout> <mattpocock-skills-checkout> <poteto-how-checkout> [--check]");
   process.exit(1);
 }
 const PSTACK = join(SOURCE, "pstack");
@@ -34,8 +36,8 @@ const ADAPTER_SOURCE = join(ROOT, "adapter", "orca.md");
 const GUIDE = "docs/guide";
 const GITHUB = "https://github.com/cursor/plugins";
 const LINK = /\]\(([^)\s]+)\)/g;
-// Left out to keep the plugin small: links to these point at GitHub instead.
-const LEFT_OUT = ["docs/guide/images/", "skills/statechart/scripts/test/"];
+// Skip the large assets and pstack's copy of /how. Only links with no replacement point at GitHub.
+const LEFT_OUT = ["docs/guide/images/", "skills/statechart/scripts/test/", "skills/how/"];
 
 const TERMS = [
   { key: "`Task`", re: /`Task`|\bTask (tool|subagent|call)/ },
@@ -52,6 +54,7 @@ const TERMS = [
   { key: "`file_attachments`", re: /file_attachments/ },
   { key: "claude-", re: /\bclaude-[a-z]+-\d/ },
   { key: "grok-", re: /\bgrok-\d/ },
+  { key: "composer-2", re: /\bcomposer-2\b/ },
   { key: "gpt-", re: /\bgpt-\d/ },
   { key: "gemini-", re: /\bgemini-\d/ },
   { key: "inherit-parent", re: /inherit-parent/ },
@@ -79,10 +82,13 @@ function walk(dir) {
 }
 
 const rel = (path) => relative(PSTACK, path).split("\\").join("/");
-const skills = readdirSync(SKILLS).filter((name) => existsSync(join(SKILLS, name, "SKILL.md")));
+// Only /how comes from the standalone project. Keep its original path for links from other skills.
+const pstackSkills = readdirSync(SKILLS).filter((name) => name !== "how" && existsSync(join(SKILLS, name, "SKILL.md")));
+const skills = [...pstackSkills, "how"];
+const skillDir = (name) => join(name === "how" ? HOW : PSTACK, "skills", name);
 
 function classify(skill) {
-  const dir = join(SKILLS, skill);
+  const dir = skillDir(skill);
   const others = skills.filter((name) => name !== skill).join("|");
   const route = new RegExp(`the \\*\\*(?<bold>${others})\\*\\* skill|\`/(?<command>${others})\``, "g");
   const linksToSkill = (line, name) => line.includes(`(../${name}/`);
@@ -104,7 +110,7 @@ const users = new Map();
 for (const [skill, { usesCursorNames, wrap }] of classes) {
   if (usesCursorNames.size > 0 && !wrap) problems.push(`skills/${skill}/SKILL.md uses Cursor names but has no H1`);
   for (const key of usesCursorNames) users.set(key, [...(users.get(key) ?? []), skill]);
-  const frontmatter = readFileSync(join(SKILLS, skill, "SKILL.md"), "utf8").match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? "";
+  const frontmatter = readFileSync(join(skillDir(skill), "SKILL.md"), "utf8").match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? "";
   const name = frontmatter.match(/^name:(.*)$/m)?.[1].trim().replace(/^(["'])(.*)\1$/, "$2");
   if (name !== skill) problems.push(`skills/${skill}/SKILL.md has name ${JSON.stringify(name ?? "")}, not its folder name ${skill}`);
   if (!SKILL_NAME.test(skill) || skill.length > 64) problems.push(`skills/${skill} is not a valid skill name`);
@@ -134,13 +140,17 @@ function render() {
   );
   files.set(ADAPTER, Buffer.from(adapter));
   files.set("LICENSE", readFileSync(join(PSTACK, "LICENSE")));
+  for (const path of walk(skillDir("how"))) files.set(relative(HOW, path).split("\\").join("/"), readFileSync(path));
+  files.set("LICENSE.poteto-how", readFileSync(join(HOW, "LICENSE")));
   const line =
     `In Orca, read [the Orca adapter](../../${ADAPTER}) once per session before you follow this skill. ` +
     "It maps the Cursor names in pstack skills to Orca.";
   for (const [skill, { wrap }] of classes) {
     const path = `skills/${skill}/SKILL.md`;
     const text = files.get(path).toString("utf8");
-    if (wrap) files.set(path, Buffer.from(text.replace(/^(# .*)(?:\r?\n)+/m, `$1\n\n${line}\n\n`)));
+    const body = wrap ? text.replace(/^(# .*)(?:\r?\n)+/m, `$1\n\n${line}\n\n`) : text;
+    // Keep /how manual like the pstack skill it replaces.
+    files.set(path, Buffer.from(skill === "how" ? body.replace(/^---\r?\n/, "---\ndisable-model-invocation: true\n") : body));
   }
   for (const [path, bytes] of files) {
     if (!path.endsWith(".md") || path === ADAPTER) continue;
@@ -175,7 +185,7 @@ function render() {
   }
   files.set("LICENSE.cursor-team-kit", readFileSync(join(SOURCE, "cursor-team-kit", "LICENSE")));
   const release = JSON.parse(readFileSync(join(ROOT, "orca-plugin.json"), "utf8")).version;
-  files.set("VERSION", Buffer.from(`pstack ${version}\ncursor/plugins ${head(SOURCE)}\nmattpocock/skills ${head(MATT)}\npstack-orca ${release}\n`));
+  files.set("VERSION", Buffer.from(`pstack ${version}\ncursor/plugins ${head(SOURCE)}\nmattpocock/skills ${head(MATT)}\npoteto/how ${head(HOW)}\npstack-orca ${release}\n`));
   return files;
 }
 
@@ -210,5 +220,5 @@ if (process.argv.includes("--check")) {
     writeFileSync(join(OUT, path), bytes);
   }
   const wrapped = [...classes.values()].filter(({ wrap }) => wrap).length;
-  console.log(`${skills.length} pstack skills, ${MATT_SKILLS.length} mattpocock skills, ${TEAM_KIT_SKILLS.length} cursor-team-kit skill, ${wrapped} SKILL.md files with the adapter line, ${files.size} files`);
+  console.log(`${pstackSkills.length} pstack skills, ${MATT_SKILLS.length} mattpocock skills, ${TEAM_KIT_SKILLS.length} cursor-team-kit skill, 1 poteto/how skill, ${wrapped} SKILL.md files with the adapter line, ${files.size} files`);
 }
