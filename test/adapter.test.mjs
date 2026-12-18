@@ -27,6 +27,14 @@ test('/how stays manual and ships the standalone exploration and critique workfl
   assert.match(readFileSync(join(tree, 'LICENSE.poteto-how'), 'utf8'), /Lauren Tan/)
 })
 
+test('/how maps the Composer critic to Gemini Neon without launching Cursor', () => {
+  const adapter = readFileSync(ADAPTER_TREE, 'utf8')
+  const critic = adapter.split('\n').find(line => line.startsWith('| `composer-2` in `how` |'))
+  assert.ok(critic)
+  assert.ok(critic.includes('--agent antigravity --model gemini-4-neon --effort high'))
+  assert.doesNotMatch(critic, /--agent cursor/)
+})
+
 test('adapter/orca.md and tree/docs/harness/orca.md are byte-for-byte identical', () => {
   const src = readFileSync(ADAPTER_SRC)
   const built = readFileSync(ADAPTER_TREE)

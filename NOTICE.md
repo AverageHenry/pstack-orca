@@ -10,7 +10,7 @@ The `poteto-mode` stub asks the agent to load the installed model sheet before d
 
 `scripts/build-tree.mjs` is adapted from `scripts/generate-pstack-harness-trees.mjs` in the same repository, MIT license.
 
-[`poteto/how`](https://github.com/poteto/how) by Lauren Tan replaces pstack’s `how` at the same path. The generator adds the adapter line and `disable-model-invocation: true` to keep the command manual. It copies the four reference files unchanged. `tree/VERSION` pins the commit and `tree/LICENSE.poteto-how` contains the MIT license.
+[`poteto/how`](https://github.com/poteto/how) by Lauren Tan replaces pstack’s `how` at the same path. The generator adds the adapter line and `disable-model-invocation: true` to keep the command manual. It copies the four reference files unchanged. The Orca adapter maps the `composer-2` critic to Gemini Neon at high effort through Antigravity. `tree/VERSION` pins the commit and `tree/LICENSE.poteto-how` contains the MIT license.
 
 Five skills in `tree/skills/` (`grilling`, `diagnosing-bugs`, `writing-for-agents`, `research`, `wizard`) are copied unchanged from [mattpocock/skills](https://github.com/mattpocock/skills) by Matt Pocock, MIT license, at the commit `tree/VERSION` names. His license text is `tree/LICENSE.mattpocock-skills`. This is not made, reviewed, or endorsed by Matt Pocock.
 

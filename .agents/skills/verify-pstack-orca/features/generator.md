@@ -7,6 +7,7 @@
 - Copies the pstack skills, agents and guide, and the chosen Matt Pocock skills, unchanged apart from one adapter line under the title of each pstack skill that uses Cursor names.
 - Fails when a pstack skill uses a Cursor name that `adapter/orca.md` has no row for.
 - Replaces pstack’s `how` with `poteto/how` at the same path. Check that `tree/skills/how/SKILL.md` has the adapter line, the manual flag and Critique Mode. Compare its four reference files and `tree/LICENSE.poteto-how` byte for byte with the standalone checkout.
+- Check that the `composer-2` row in the generated adapter routes `how` Critic B to `antigravity gemini-4-neon high` and never launches Cursor.
 - Rejects other duplicate skill names.
 - Points links to files the tree leaves out at GitHub.
 - `--check` writes nothing and fails when `tree/` differs from what it would build.
