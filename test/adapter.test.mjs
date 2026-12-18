@@ -9,6 +9,24 @@ const ADAPTER_SRC = join(ROOT, 'adapter', 'orca.md')
 const ADAPTER_TREE = join(ROOT, 'tree', 'docs', 'harness', 'orca.md')
 const BUILD_TREE = join(ROOT, 'scripts', 'build-tree.mjs')
 
+test('/how stays manual and ships the standalone exploration and critique workflow', () => {
+  const tree = join(ROOT, 'tree')
+  const skill = join(tree, 'skills', 'how')
+  const markdown = readFileSync(join(skill, 'SKILL.md'), 'utf8')
+  assert.match(markdown, /^name: how$/m)
+  assert.match(markdown, /^disable-model-invocation: true$/m)
+  assert.match(markdown, /parallel explorer agents/)
+  assert.match(markdown, /^## Critique Mode$/m)
+  assert.ok(markdown.includes('[the Orca adapter](../../docs/harness/orca.md)'))
+  for (const name of ['explorer-prompt', 'explainer-prompt', 'critic-prompt', 'critique-rubric']) {
+    const reference = `references/${name}.md`
+    assert.ok(markdown.includes(reference))
+    assert.ok(readFileSync(join(skill, reference), 'utf8').trim())
+  }
+  assert.match(readFileSync(join(tree, 'VERSION'), 'utf8'), /^poteto\/how [a-f0-9]{40}$/m)
+  assert.match(readFileSync(join(tree, 'LICENSE.poteto-how'), 'utf8'), /Lauren Tan/)
+})
+
 test('adapter/orca.md and tree/docs/harness/orca.md are byte-for-byte identical', () => {
   const src = readFileSync(ADAPTER_SRC)
   const built = readFileSync(ADAPTER_TREE)

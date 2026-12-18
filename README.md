@@ -8,7 +8,8 @@ The five by Matt Pocock were picked after checking current vendor guidance and m
 
 ## What it does
 
-- Skills are the same text as pstack. One file, [`adapter/orca.md`](./adapter/orca.md), maps the Cursor names in them to Orca.
+- [`adapter/orca.md`](./adapter/orca.md) maps Cursor names in the skills to Orca.
+- `/how` uses Lauren Tan’s [standalone skill](https://github.com/poteto/how). Ask `/how does the installer protect my own skills?` for an explanation. For a complex question, two to four explorers can trace separate parts of the code in parallel. Ask for an architecture critique to get independent reviews after the explanation. If Cursor Composer is unavailable, the other critics can still run.
 - A subagent runs on the coordinating agent's own subagent tool when that tool can select the model its role asks for: in Claude Code, the `Agent` tool with `opus`, `sonnet`, `haiku` or `fable`, or the parent model. It becomes an Orca worker, through Orca's bundled `orchestration` skill, only when it needs a model from another vendor or one the tool cannot select, its own worktree when the tool cannot make one, or a session that outlives the chat. In Claude Code, a seat that needs its own worktree, such as a `swarm` worker or an `interrogate` adversary, is an `Agent` seat with `isolation: "worktree"`. A review panel decides seat by seat, so it can still seat a different agent in each chair. An agent with no subagent tool sends every such subagent to an Orca worker. Searching and reading stays with the agent you are talking to.
 - The model sheet, `~/.pstack-orca/pstack-models.md`, takes a Claude alias with an optional effort, such as `opus xhigh`, or an Orca agent with an optional model and effort, such as `codex` or `claude claude-opus-5-5 xhigh`. It is the only sheet the port reads: any other pstack model sheet in an agent's context, such as `~/.claude/pstack-models.md` from another install, is ignored.
 - `poteto-mode` loads your model choices before the first delegation, even if you leave the role implicit. Claude Code reads the current file when it expands the stub. The other agents get a direct instruction to read it. Without a sheet, the adapter supplies defaults. If a Claude Code permission rule blocks the file check or read, the skill can fail to load.
@@ -48,7 +49,8 @@ Outside Orca, `node scripts/place.mjs install` does the same. Its summary says, 
 ```text
 git clone -c core.autocrlf=false https://github.com/cursor/plugins
 git clone -c core.autocrlf=false https://github.com/mattpocock/skills
-node scripts/build-tree.mjs <cursor/plugins checkout> <mattpocock/skills checkout>
+git clone -c core.autocrlf=false https://github.com/poteto/how
+node scripts/build-tree.mjs plugins skills how
 ```
 
 The build fails when a skill uses a Cursor name the adapter has no row for.

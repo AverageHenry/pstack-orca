@@ -13,7 +13,7 @@ Run from the repository root.
 | Make a scratch home | `node .agents/skills/verify-pstack-orca/scripts/home.mjs new [agent...]` (prints its path; `remove <home>` deletes it) |
 | Install, uninstall or show status | `node scripts/place.mjs <install\|uninstall\|status> --home <scratch home> [--dry-run] [--json] [--agent <name>]...` (`--agent`: install gives first stubs to those agents alone and still updates every agent that has stubs; uninstall and status handle those alone) |
 | Check an install, read-only | `node scripts/doctor.mjs --home <home>` (exit 1: a broken, stale or outdated stub, a missing or outdated `docs/harness/orca.md`, or an unreadable marker; exit 2: bad arguments) |
-| Check `tree/` against its sources | `node scripts/build-tree.mjs <cursor/plugins checkout> <mattpocock/skills checkout> --check` |
+| Check `tree/` against its sources | `node scripts/build-tree.mjs <cursor/plugins checkout> <mattpocock/skills checkout> <poteto/how checkout> --check` |
 | Rebuild `tree/` | The same command without `--check` |
 | Start the plugin as Orca's worker does | `node .agents/skills/verify-pstack-orca/scripts/activate.mjs <scratch home> [install\|status\|uninstall] [--dry-run]` (prints what the plugin logged, the commands it registered, and the command's summary) |
 | Run automated tests | `node --test test/*.test.mjs` (use this glob in Bash or Zsh to exclude upstream Bun tests under `tree/` and avoid passing a directory to Node 24) |
@@ -29,14 +29,14 @@ The repository has three parts: a generator, an installer, and the adapter that 
 
 ### Generator: sources to `tree/`
 
-`scripts/build-tree.mjs` builds `tree/` from a `cursor/plugins` checkout (pstack, plus `deslop` from `cursor-team-kit`), a `mattpocock/skills` checkout, and `adapter/orca.md`.
+`scripts/build-tree.mjs` builds `tree/` from a `cursor/plugins` checkout (pstack, plus `deslop` from `cursor-team-kit`), a `mattpocock/skills` checkout, a `poteto/how` checkout, and `adapter/orca.md`.
 
 - `tree/` is committed build output. To change anything in it, change `adapter/orca.md` or the generator and rebuild. `tree/docs/harness/orca.md` is a byte copy of `adapter/orca.md`.
 - Code and tests under `tree/skills/*/scripts/` belong to the sources. They are not this repository's tests.
-- The generator changes upstream text in two ways only: one adapter line under the title of each pstack skill that uses Cursor names, and links to files the tree leaves out (`LEFT_OUT`) pointed at GitHub.
+- The generator adds one adapter line under the title of each pstack skill that uses Cursor names. It points links to omitted files (`LEFT_OUT`) at GitHub when the tree has no replacement.
 - The build fails when a skill uses a Cursor name with no row in the adapter. Each `TERMS` entry has a `key`, and that key must appear verbatim in `adapter/orca.md`. A new Cursor name to detect is a new `TERMS` entry plus a new adapter row.
-- The build also fails on a skill name present in two sources and on a link that resolves to nothing in the tree.
-- `tree/VERSION` records the pstack version and the commit of each source, so `--check` passes only with both checkouts at those commits. Clone them with `-c core.autocrlf=false`; `.gitattributes` turns line-ending conversion off here, and a converted checkout makes `--check` report every text file.
+- Only `how` comes from `poteto/how` in place of its pstack counterpart. Keep its original path and add the adapter line and `disable-model-invocation: true`. The build rejects other duplicate skill names and dangling links.
+- `tree/VERSION` records the pstack version and the commit of each source, so `--check` passes only with all three checkouts at those commits. Clone them with `-c core.autocrlf=false`; `.gitattributes` turns line-ending conversion off here, and a converted checkout makes `--check` report every text file.
 
 ### Installer: `tree/` to a home folder
 
