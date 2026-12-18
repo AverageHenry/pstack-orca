@@ -29,6 +29,30 @@ function runDoctor(home) {
   }
 }
 
+test('poteto-mode loads current model choices before delegation on every invocation', (t) => {
+  const home = makeScratchHome()
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  install({ home })
+  for (const { agent, skills } of agentRoots(home)) {
+    const stub = readFileSync(join(skills, 'poteto-mode', 'SKILL.md'), 'utf8')
+    assert.match(stub, /pstack-models\.md/)
+    if (agent !== 'claude') {
+      assert.doesNotMatch(stub, /!`/)
+      continue
+    }
+    const command = stub.match(/^!`([^`]+)`$/m)?.[1]
+    assert.ok(command)
+    const load = () => execFileSync('bash', ['-c', command], { encoding: 'utf8', env: { HOME: home } })
+    assert.equal(load(), '')
+    for (const choice of ['codex gpt-5 high', 'opus xhigh']) {
+      const sheet = `feature, refactoring: ${choice}\n`
+      writeFileSync(join(pstackHome(home), 'pstack-models.md'), sheet)
+      assert.equal(load(), sheet)
+    }
+  }
+  assert.equal(runDoctor(home).code, 0)
+})
+
 function extractFrontmatter(markdown) {
   const match = markdown.match(/^---\r?\n([\s\S]*?)\r?\n---/)
   assert.ok(match, 'expected YAML frontmatter')

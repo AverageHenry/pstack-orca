@@ -19,7 +19,7 @@ const MAX_DESCRIPTION = 1024
 // Same global skill folders Orca's own skill installer uses for these agents.
 export function agentRoots(home = homedir()) {
   return [
-    { agent: 'claude', agentHome: join(home, '.claude'), skills: join(home, '.claude', 'skills'), listed: LISTED },
+    { agent: 'claude', agentHome: join(home, '.claude'), skills: join(home, '.claude', 'skills'), listed: LISTED, injectModels: true },
     { agent: 'codex', agentHome: join(home, '.codex'), skills: join(home, '.agents', 'skills'), listed: LISTED, codexPolicy: true },
     { agent: 'antigravity', agentHome: join(home, '.gemini'), skills: join(home, '.gemini', 'config', 'skills'), listed: LISTED },
     { agent: 'cursor', agentHome: join(home, '.cursor'), skills: join(home, '.cursor', 'skills'), listed: LISTED },
@@ -226,10 +226,18 @@ function appendCatalogToDescription(frontmatter, names) {
   return lines.join('\n')
 }
 
-function stub(skill, frontmatter, target, { isListed, catalogNames = [] }) {
+function stub(skill, frontmatter, target, { isListed, catalogNames = [], injectModels }) {
   if (isListed) frontmatter = frontmatter.replace(/^disable-model-invocation:.*\n/m, '')
   if (isListed && skill === CATALOG_SKILL) frontmatter = appendCatalogToDescription(frontmatter, catalogNames)
   const root = forward(target)
+  const models = skill === 'poteto-mode' && injectModels
+  const sheet = `~/.pstack-orca/${MODELS_FILE}`
+  if (models) {
+    frontmatter = frontmatter.replace(/\n---$/, `\nallowed-tools: ["Bash(test ! -f ${sheet})", "Bash(cat ${sheet})"]\n---`)
+  }
+  const preload = skill !== 'poteto-mode' ? '' : models
+    ? `Use the following model choices from \`${root}/${MODELS_FILE}\` before any delegation. If empty, follow the adapter's defaults.\n\n!\`test ! -f ${sheet} || cat ${sheet}\`\n\n`
+    : `Read \`${root}/${MODELS_FILE}\` now, before any delegation. If missing, follow the adapter's defaults.\n\n`
   const body =
     isListed && skill === CATALOG_SKILL
       ? `1. Read \`${root}/docs/harness/orca.md\` once per session.
@@ -243,13 +251,13 @@ function stub(skill, frontmatter, target, { isListed, catalogNames = [] }) {
 
 This is a stub. pstack is installed at \`${root}\`.
 
-${body}
+${preload}${body}
 `
 }
 
 // Every file a stub folder holds besides the marker, by relative path. Null means install removes that file.
 // Why exported: the doctor compares a stub with what install would write, so both must build it here.
-export function stubFiles(skill, target, { listed = [], codexPolicy = false } = {}, tree = TREE) {
+export function stubFiles(skill, target, { listed = [], codexPolicy = false, injectModels = false } = {}, tree = TREE) {
   const source = readFileSync(join(tree, 'skills', skill, 'SKILL.md'), 'utf8')
   const frontmatter = source.match(/^---\r?\n[\s\S]*?\r?\n---/)?.[0]?.replace(/\r\n/g, '\n')
   if (!frontmatter) throw new Error(`skills/${skill}/SKILL.md has no frontmatter`)
@@ -260,7 +268,7 @@ export function stubFiles(skill, target, { listed = [], codexPolicy = false } = 
   const manual = codexPolicy && !isListed && /^disable-model-invocation:\s*true\s*$/m.test(frontmatter)
   const catalogNames = isListed && skill === CATALOG_SKILL ? manualSkillNames(tree, listed) : []
   return {
-    'SKILL.md': stub(skill, frontmatter, target, { isListed, catalogNames }),
+    'SKILL.md': stub(skill, frontmatter, target, { isListed, catalogNames, injectModels }),
     [CODEX_POLICY]: manual ? 'policy:\n  allow_implicit_invocation: false\n' : null
   }
 }

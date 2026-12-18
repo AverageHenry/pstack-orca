@@ -7,6 +7,7 @@ Copies `tree/` to `<home>/.pstack-orca` and writes one stub folder per skill int
 - Only agents whose home folder exists get stubs. The summary line for the others says `agent not found, nothing placed`.
 - Each stub folder holds `SKILL.md` and `.pstack-orca.json`. The marker records the installed version and the skill's name: `{"version": "...", "skill": "tdd"}`. For Codex, a skill marked `disable-model-invocation: true` also gets `agents/openai.yaml`.
 - Every agent's stubs for `poteto-mode`, `interrogate` and `poteto-help` drop `disable-model-invocation: true` (and Codex omits `agents/openai.yaml` for them), while every other manual stub keeps its source's frontmatter and Codex's `agents/openai.yaml`. `poteto-help`'s stub also appends the remaining manual skill names to its `description` and directs the agent to `<pstack>/skills/<name>/SKILL.md` when the user names another pstack skill.
+- `poteto-mode` reads the current model sheet before delegation. Only Claude Code’s stub includes shell expansion and permission for the two read-only commands. The other four stubs ask the agent to read the absolute path.
 - Each stub names the pstack home by absolute path, with forward slashes.
 - Reinstalling replaces the copy and the stubs, and leaves `<home>/.pstack-orca/pstack-models.md` byte for byte as it was.
 - The summary splits each agent's count into stubs it had no folder for and stubs it rewrote: `66 skills (66 new)`, `66 skills (66 updated)` or `66 skills (1 new, 65 updated)`.
@@ -30,6 +31,8 @@ node HOME_SH snapshot <home>
 ```
 
 Proof of a working install: the summary says `claude: 66 skills (66 new)` and `codex: 66 skills (66 new)`; the snapshot has 66 `dir` lines directly under `.claude/skills` and under `.agents/skills`, none under `.gemini`, `.cursor` or `.grok`; `<home>/.pstack-orca/VERSION` exists; and the path inside any stub's `SKILL.md` resolves to an existing file.
+
+Run `node --test --test-name-pattern 'loads current model' test/skill-placement.test.mjs`. The Claude command must succeed with no sheet and return each new value after two edits without a reinstall. The other agents must have no shell expansion. A clean doctor confirms that editing the sheet leaves the stubs current.
 
 For the reinstall claim, write any text to `<home>/.pstack-orca/pstack-models.md`, install again, and compare that file's line in the two snapshots. The second summary says `(66 updated)`.
 
